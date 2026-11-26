@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "autcraft_utils",
+  "version": "${version}",
+  "name": "Autcraft Utils",
+  "description": "Quality-of-life tools for playing on Autcraft.",
+  "authors": [
+    "ElectricLMA"
+  ],
+  "license": "CC0-1.0",
+  "icon": "assets/autcraft_utils/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "com.lukeaylwin.autcraftutils.Autcraft_utils"
+    ],
+    "client": [
+      "com.lukeaylwin.autcraftutils.client.Autcraft_utilsClient"
+    ],
+    "modmenu": [
+      "com.lukeaylwin.autcraftutils.client.AutcraftModMenu"
+    ]
+  },
+  "mixins": [
+    "autcraft_utils.mixins.json",
+    {
+      "config": "autcraft_utils.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*",
+    "cloth-config": "*"
+  }
+}
