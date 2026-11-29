@@ -13,24 +13,30 @@ import net.minecraft.network.chat.Component;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Press R to open chat with "/msg <last person> " filled in.
- * Press Shift+R (or R with nobody messaged yet) to open chat with just "/msg ".
- * <p>
- * The "last person" is whoever you most recently sent a whisper to or received one from.
- * It is read from the whisper lines in chat, so it covers /msg, /w, /tell and /r.
- */
 public final class ReplyKey {
 
-    // Autcraft format:  [Name -> me] text   and   [me -> Name] text
+    // Whisper patterns
     private static final Pattern INCOMING = Pattern.compile("^\\[(\\S+) -> me]");
     private static final Pattern OUTGOING = Pattern.compile("^\\[me -> (\\S+)]");
-    // Vanilla format for other servers
     private static final Pattern VANILLA_IN = Pattern.compile("^(\\S+) whispers to you:");
     private static final Pattern VANILLA_OUT = Pattern.compile("^You whisper to (\\S+):");
 
+    // Join patterns
+    private static final Pattern REGULAR_JOIN = Pattern.compile("^(\\S+) joined the game");
+    private static final Pattern FIRST_JOIN = Pattern.compile("^Welcome (\\S+) to the server!");
+
     private static KeyMapping replyKey;
+
+    // Whisper tracking
     private static String lastTarget = null;
+
+    // Join tracking
+    private enum JoinType {
+        REGULAR,
+        FIRST
+    }
+    private static String lastJoinUsername = null;
+    private static JoinType lastJoinType = null;
 
     private ReplyKey() {
     }
@@ -42,7 +48,7 @@ public final class ReplyKey {
                 InputConstants.KEY_R,
                 ModKeys.CATEGORY));
 
-        // Learn who you are chatting with from whisper lines
+        // Learn from chat messages
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) {
                 track(message);
@@ -50,23 +56,50 @@ public final class ReplyKey {
         });
         ClientReceiveMessageEvents.CHAT.register((message, _, _, _, _) -> track(message));
 
-        // Forget the last person when you leave a server
-        ClientPlayConnectionEvents.DISCONNECT.register((_, _) -> lastTarget = null);
+        // Reset data when leaving a server
+        ClientPlayConnectionEvents.DISCONNECT.register((_, _) -> {
+            lastTarget = null;
+            lastJoinUsername = null;
+            lastJoinType = null;
+        });
 
         // React to the key
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (replyKey.consumeClick()) {
-                // Only when no screen is open and you are in a world
                 if (client.gui.screen() != null || client.player == null) {
                     continue;
                 }
-                openChat(client, isShiftHeld(client));
+
+                // Check if CTRL is held down with R
+                if (isControlHeld()) {
+                    handleControlR(client);
+                } else {
+                    openChat(client, isShiftHeld(client));
+                }
             }
         });
     }
 
     private static void track(Component message) {
         String text = message.getString();
+
+        // Check for first join / welcome message
+        Matcher firstJoinMatcher = FIRST_JOIN.matcher(text);
+        if (firstJoinMatcher.find()) {
+            lastJoinUsername = firstJoinMatcher.group(1);
+            lastJoinType = JoinType.FIRST;
+            return;
+        }
+
+        // Check for regular join message
+        Matcher regularJoinMatcher = REGULAR_JOIN.matcher(text);
+        if (regularJoinMatcher.find()) {
+            lastJoinUsername = regularJoinMatcher.group(1);
+            lastJoinType = JoinType.REGULAR;
+            return;
+        }
+
+        // Check for whispers
         for (Pattern p : new Pattern[]{INCOMING, OUTGOING, VANILLA_IN, VANILLA_OUT}) {
             Matcher m = p.matcher(text);
             if (m.find()) {
@@ -76,15 +109,32 @@ public final class ReplyKey {
         }
     }
 
+    private static void handleControlR(Minecraft mc) {
+        if (lastJoinUsername == null || lastJoinType == null) {
+            return; // No recent join tracked yet
+        }
+
+        String messageToSay;
+        if (lastJoinType == JoinType.FIRST) {
+            messageToSay = "Welcome to Autcraft " + lastJoinUsername;
+        } else {
+            messageToSay = "wb " + lastJoinUsername;
+        }
+
+        mc.gui.setScreen(new ChatScreen(messageToSay, false));
+    }
+
     private static void openChat(Minecraft mc, boolean shift) {
         String prefix = (shift || lastTarget == null) ? "/msg " : "/msg " + lastTarget + " ";
-        // If the constructor shows a red error, try: new ChatScreen(prefix)
         mc.gui.setScreen(new ChatScreen(prefix, false));
     }
 
-    // Uses the sneak key, which is Shift by default. Kept in its own method so it is easy to swap.
-    // Alternative to try: return mc.hasShiftDown();
     private static boolean isShiftHeld(Minecraft mc) {
         return mc.options.keyShift.isDown();
+    }
+
+    private static boolean isControlHeld() {
+        return InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
     }
 }
