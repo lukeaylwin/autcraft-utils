@@ -17,31 +17,37 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
-/**
- * Changes the vanilla title screen:
- * - A teal "Autcraft" button at the top of the stack. It shows how many players are online
- * and connects to mc.autcraft.com when clicked.
- * - Singleplayer and Multiplayer become small "SP" and "MP" buttons in the bottom left.
- * - The Realms button and the copyright text are hidden.
- * - Options and Quit move up to close the gap.
- * <p>
- * The panorama and the logo come from the resource pack built into the mod, not from this code.
- * If the layout does not look like vanilla (some other mod changed it), this does nothing.
- */
 public final class TitleScreenTweaks {
 
-    // ---- Settings (will move to the settings screen later) ----
     public static boolean enabled = true;
     public static final String SERVER_ADDRESS = "mc.autcraft.com";
-    private static final int TEAL = 0x2BB5A8;   // teal from the Autcraft logo
+    private static final int TEAL = 0x2BB5A8;
     private static final int SMALL_BUTTON_WIDTH = 30;
-    private static final int SMALL_BUTTON_BOTTOM_GAP = 24; // distance of SP and MP from the bottom edge (button height is 20)
-    // -----------------------------------------------------------
+    private static final int SMALL_BUTTON_BOTTOM_GAP = 24;
+
+    // Vanilla title screen buttons we want to keep (translation keys).
+    // Anything not in this set (and not ours) gets removed from the screen.
+    private static final Set<String> KEEP_KEYS = Set.of(
+            "menu.singleplayer",
+            "menu.multiplayer",
+            "menu.options",
+            "menu.quit",
+            "narrator.button.language",
+            "narrator.button.accessibility",
+            "accessibility.onboarding.accessibility.button"
+    );
 
     private static Button autcraftButton;
+    private static Button modsButton;
+    private static AbstractWidget singleplayerWidget;
+    private static AbstractWidget multiplayerWidget;
 
     private TitleScreenTweaks() {
     }
@@ -49,37 +55,67 @@ public final class TitleScreenTweaks {
     public static void init() {
         ScreenEvents.AFTER_INIT.register((_, screen, _, _) -> {
             if (enabled && screen instanceof TitleScreen) {
+                clearRealmsNotifications(screen);
                 rearrange(screen);
             }
         });
 
-        // Keep the player count fresh while the title screen is open
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (enabled && client.gui.screen() instanceof TitleScreen) {
+            if (enabled && client.gui.screen() instanceof TitleScreen screen) {
                 ServerPing.refreshIfStale();
                 if (autcraftButton != null) {
                     autcraftButton.setMessage(label());
                 }
+
+                int smallY = screen.height - SMALL_BUTTON_BOTTOM_GAP;
+                if (singleplayerWidget != null) {
+                    singleplayerWidget.setX(4);
+                    singleplayerWidget.setY(smallY);
+                    singleplayerWidget.setWidth(SMALL_BUTTON_WIDTH);
+                    singleplayerWidget.setHeight(20);
+                }
+                if (multiplayerWidget != null) {
+                    multiplayerWidget.setX(4 + SMALL_BUTTON_WIDTH + 4);
+                    multiplayerWidget.setY(smallY);
+                    multiplayerWidget.setWidth(SMALL_BUTTON_WIDTH);
+                    multiplayerWidget.setHeight(20);
+                }
+                if (modsButton != null) {
+                    modsButton.setX(4 + (SMALL_BUTTON_WIDTH + 4) * 2);
+                    modsButton.setY(smallY);
+                    modsButton.setWidth(SMALL_BUTTON_WIDTH);
+                    modsButton.setHeight(20);
+                }
+
+                hideUnwantedWidgets(screen);
             }
         });
     }
 
-    private static void rearrange(Screen screen) {
-        // Collect the vanilla buttons
-        List<AbstractWidget> widgets = new ArrayList<>();
-        for (GuiEventListener child : screen.children()) {
-            if (child instanceof AbstractWidget widget) {
-                widgets.add(widget);
+    private static void clearRealmsNotifications(Screen screen) {
+        for (Field field : TitleScreen.class.getDeclaredFields()) {
+            if (field.getType().getName().toLowerCase().contains("realms")) {
+                try {
+                    field.setAccessible(true);
+                    field.set(screen, null);
+                } catch (Exception ignored) {
+                }
             }
         }
+    }
+
+    private static void rearrange(Screen screen) {
+        List<AbstractWidget> widgets = getWidgets(screen);
 
         AbstractWidget singleplayer = null;
         AbstractWidget multiplayer = null;
         AbstractWidget realms = null;
         AbstractWidget options = null;
         AbstractWidget credits = null;
+
         for (AbstractWidget widget : widgets) {
-            switch (translationKey(widget.getMessage())) {
+            String key = translationKey(widget.getMessage());
+            switch (key) {
                 case "menu.singleplayer" -> singleplayer = widget;
                 case "menu.multiplayer" -> multiplayer = widget;
                 case "menu.online" -> realms = widget;
@@ -90,23 +126,24 @@ public final class TitleScreenTweaks {
             }
         }
 
-        // Hide the "Copyright Mojang AB. Do not distribute!" text
         if (credits != null) {
             credits.visible = false;
             credits.active = false;
         }
 
-        // If the layout is not what we expect, leave the vanilla screen alone
         if (singleplayer == null || multiplayer == null || options == null) {
             return;
         }
+
+        singleplayerWidget = singleplayer;
+        multiplayerWidget = multiplayer;
 
         int topY = singleplayer.getY();
         int topX = singleplayer.getX();
         int topWidth = singleplayer.getWidth();
         int optionsY = options.getY();
 
-        // Move Options, Quit and the icon buttons up to sit right under the Autcraft button
+        // Move Options, Quit, and other elements up
         int wantedOptionsY = topY + 24 + 12;
         int shift = optionsY - wantedOptionsY;
         if (shift > 0) {
@@ -118,13 +155,12 @@ public final class TitleScreenTweaks {
             }
         }
 
-        // Hide Realms
         if (realms != null) {
             realms.visible = false;
             realms.active = false;
         }
 
-        // Singleplayer and Multiplayer become small buttons in the bottom left
+        // Position SP and MP in the bottom left
         int smallY = screen.height - SMALL_BUTTON_BOTTOM_GAP;
         singleplayer.setX(4);
         singleplayer.setY(smallY);
@@ -136,12 +172,66 @@ public final class TitleScreenTweaks {
         multiplayer.setWidth(SMALL_BUTTON_WIDTH);
         multiplayer.setMessage(Component.literal("MP"));
 
-        // The new Autcraft button, where Singleplayer used to be.
-        // If getWidgets is red, delete what comes after "Screens." and press Ctrl+Space to find
-        // the method that returns the screen's list of widgets.
+        // Add our custom "M" button right after MP
+        int modsX = 4 + (SMALL_BUTTON_WIDTH + 4) * 2;
+        modsButton = Button.builder(Component.literal("M"), _ -> openModMenu(screen))
+                .bounds(modsX, smallY, SMALL_BUTTON_WIDTH, 20).build();
+        Screens.getWidgets(screen).add(modsButton);
+
+        // Add the Autcraft button at the top
         autcraftButton = Button.builder(label(), _ -> connect())
                 .bounds(topX, topY, topWidth, 20).build();
         Screens.getWidgets(screen).add(autcraftButton);
+
+        hideUnwantedWidgets(screen);
+    }
+
+    private static void hideUnwantedWidgets(Screen screen) {
+        for (AbstractWidget widget : getWidgets(screen)) {
+            if (widget == autcraftButton || widget == modsButton || widget == singleplayerWidget || widget == multiplayerWidget) {
+                continue;
+            }
+
+            String key = translationKey(widget.getMessage());
+            if (!KEEP_KEYS.contains(key)) {
+                widget.visible = false;
+                widget.active = false;
+                Screens.getWidgets(screen).remove(widget);
+            }
+        }
+    }
+
+    private static void openModMenu(Screen currentScreen) {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            Class<?> modsScreenClass = Class.forName("com.terraformersmc.modmenu.gui.ModsScreen");
+            Constructor<?> constructor = modsScreenClass.getDeclaredConstructor(Screen.class);
+            constructor.setAccessible(true);
+            Object modsScreen = constructor.newInstance(currentScreen);
+
+            Method setScreenMethod = null;
+            for (Method m : mc.getClass().getMethods()) {
+                if (m.getParameterCount() == 1 && m.getParameterTypes()[0].isAssignableFrom(Screen.class)) {
+                    setScreenMethod = m;
+                    break;
+                }
+            }
+            if (setScreenMethod != null) {
+                setScreenMethod.invoke(mc, modsScreen);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static List<AbstractWidget> getWidgets(Screen screen) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof AbstractWidget widget) {
+                widgets.add(widget);
+            }
+        }
+        return widgets;
     }
 
     private static String translationKey(Component component) {
@@ -151,7 +241,6 @@ public final class TitleScreenTweaks {
         return "";
     }
 
-    /** "Autcraft - 12 online", or "Autcraft - Offline". */
     private static Component label() {
         String text;
         if (!ServerPing.hasResult()) {
