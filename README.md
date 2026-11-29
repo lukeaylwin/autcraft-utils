@@ -2,7 +2,7 @@
 
 **Quality-of-life tools for playing on Autcraft.**
 
-A small, friendly set of client-side tools: a name chime, a quick reply key, a chat calculator, timers, a HUD hider, a warp menu, break reminders, and an Autcraft-themed title screen. Every feature can be switched off.
+A small, friendly set of client-side tools: a name chime, a quick reply key (with join greetings), a chat calculator, timers, a HUD hider, a warp menu, break reminders, and an Autcraft-themed title screen. Every feature can be switched off.
 
 > **Unofficial.** This is a fan-made mod. It is not made by, affiliated with, or endorsed by the Autcraft server team, Mojang or Microsoft. Before using it on Autcraft, please check the server's rules and its approved mods page.
 
@@ -20,8 +20,9 @@ Plays a sound when your name is mentioned in chat.
 - Add extra names, like nicknames
 - Understands Autcraft's chat format, so your own messages never ping you
 
-### Reply key
-Press **R** and chat opens with `/msg <name> ` filled in for the last person you chatted with. **Shift + R** opens a blank `/msg `.
+### Reply & greeting key
+Press **R** and chat opens with `/msg <name> ` filled in for the last person you chatted with. **Shift + R** opens a blank `/msg `. 
+- Press **Ctrl + R** to greet the most recent player who joined the server (`wb <name>` for returning players, or `Welcome to Autcraft <name>` for first-time players)
 
 ### Chat calculator
 Type `= 117-64` and press Enter. You get the answer privately, and nothing is sent to the server. Supports `+ - * / ^ %`, brackets and decimals.
@@ -40,11 +41,11 @@ After 45 minutes of play (you can change this), a gentle screen asks if you want
 
 ### Title screen
 - A teal **Autcraft** button showing the live player count, which connects to the server in one click
-- Small **SP** and **MP** buttons for Singleplayer and Multiplayer
-- An Autcraft-themed panorama and logo
+- Small **SP**, **MP**, and **M** buttons in the bottom left for Singleplayer, Multiplayer, and the Mods menu
+- An Autcraft-themed panorama and logo, with Realms and clutter hidden
 
 ### Settings screen
-Change everything in game from the Mods screen (needs Mod Menu and Cloth Config).
+Change everything in game from the Mods screen (via the **M** button on the title screen or from the pause menu; requires Mod Menu and Cloth Config).
 
 ---
 
@@ -56,6 +57,7 @@ All keys can be changed in **Options → Controls → Key Binds → Autcraft Uti
 |---|---|
 | R | Reply to the last person you chatted with |
 | Shift + R | Open `/msg` with no name |
+| Ctrl + R | Greet the latest player to join (`wb` or `Welcome to Autcraft`) |
 | N | HUD hider menu |
 | U | Warp menu |
 
@@ -66,13 +68,11 @@ All keys can be changed in **Options → Controls → Key Binds → Autcraft Uti
 **Does it work on servers other than Autcraft?**
 Yes. The chat tools, timers, HUD hider and break reminder work anywhere. The warp menu only opens on Autcraft unless you turn that off in the settings. The title screen's Autcraft button always connects to Autcraft.
 
-
 **Does the server see anything I type into the calculator or timers?**
 No. Those messages are stopped before they are sent.
 
 **Can I add more warps?**
 Yes. The warp list is in one clearly marked place in the source code. See the GitHub page for how.
-
 
 **Something is broken.**
 Please open an issue on GitHub and include your game log.
